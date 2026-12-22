@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ma semaine de repas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<script src="xlsx.full.min.js"></script>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2E6B47">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Repas">
+<style>
+:root{
+  --bg:#EEF2EC; --surface:#FFFFFF; --ink:#1C2A22; --muted:#5E6E64; --line:#D5DDD6;
+  --leaf:#2E6B47; --leaf-soft:#DCEBDF; --tomato:#C8412B; --tomato-soft:#F7E1DC; --mustard:#B98A12;
+  --head:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body:"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111915; --surface:#1A241F; --ink:#E6EDE8; --muted:#9AAAA0; --line:#2C3A33;
+    --leaf:#7CC39A; --leaf-soft:#20372A; --tomato:#F07A64; --tomato-soft:#3A221D; --mustard:#E2B84A;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111915; --surface:#1A241F; --ink:#E6EDE8; --muted:#9AAAA0; --line:#2C3A33;
+  --leaf:#7CC39A; --leaf-soft:#20372A; --tomato:#F07A64; --tomato-soft:#3A221D; --mustard:#E2B84A;
+  color-scheme: dark;
+}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--leaf);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px 110px}
+h1,h2,h3{font-family:var(--head);margin:0;line-height:1.1}
+h1{font-size:1.9rem;font-weight:800;letter-spacing:-.02em}
+h2{font-size:1.3rem;font-weight:700}
+.sub{color:var(--muted);font-size:.92rem;margin:4px 0 0}
+
+/* Day strip: the memorable piece */
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:20px 0 18px}
+.day{border:0;background:transparent;padding:8px 0 10px;border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.day .dn{font-size:.78rem;color:var(--muted)}
+.day .dd{font-family:var(--head);font-weight:800;font-size:1.45rem}
+.day .dots{display:flex;gap:3px;height:6px}
+.day .dots i{width:5px;height:5px;border-radius:50%;background:var(--line)}
+.day .dots i.on{background:var(--leaf)}
+.day[aria-pressed="true"]{background:var(--leaf);color:#fff}
+.day[aria-pressed="true"] .dn{color:#fff;opacity:.85}
+.day[aria-pressed="true"] .dots i{background:rgba(255,255,255,.35)}
+.day[aria-pressed="true"] .dots i.on{background:#fff}
+:root[data-theme="dark"] .day[aria-pressed="true"]{color:#0E1A13}
+
+.totals{display:flex;gap:10px;margin-bottom:14px}
+.tot{flex:1;background:var(--surface);border-radius:12px;padding:12px 14px;border:1px solid var(--line)}
+.tot b{font-family:var(--head);font-size:1.5rem;font-weight:800;display:block}
+.tot span{color:var(--muted);font-size:.85rem}
+
+.slot{width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center}
+.slot .lbl{font-size:.85rem;color:var(--muted)}
+.slot .name{font-family:var(--head);font-weight:700;font-size:1.08rem;grid-column:1}
+.slot .empty{color:var(--leaf);font-weight:700}
+.slot .meta{grid-column:1;font-size:.88rem;color:var(--muted)}
+.slot .extras{grid-column:1;font-size:.92rem;color:var(--leaf);font-weight:700}
+.xchips{display:flex;flex-wrap:wrap;gap:8px}
+.xchip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;font-weight:700;font-size:.9rem}
+.xchip small{color:var(--muted);font-weight:400}
+.xchip[aria-pressed="true"]{background:var(--leaf-soft);border-color:var(--leaf);color:var(--leaf)}
+.slot .pers{grid-row:1/-1;grid-column:2;background:var(--leaf-soft);color:var(--leaf);border-radius:999px;padding:4px 10px;font-weight:700;font-size:.85rem}
+.slot.filled{border-left:5px solid var(--leaf)}
+
+/* Shopping list */
+.cat{margin:22px 0 8px;font-family:var(--head);font-weight:700;font-size:1.05rem;color:var(--muted)}
+.item{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.item input{width:22px;height:22px;accent-color:var(--leaf);flex:none}
+.item label{flex:1;display:flex;justify-content:space-between;gap:10px}
+.item .q{font-weight:700;white-space:nowrap}
+.item.done label{color:var(--muted);text-decoration:line-through}
+.note{background:var(--tomato-soft);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:.9rem;margin:12px 0}
+.ok{background:var(--leaf-soft)}
+
+/* Recipes */
+details.rec{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
+details.rec summary{list-style:none;padding:14px 16px;cursor:pointer}
+details.rec summary::-webkit-details-marker{display:none}
+details.rec .rt{font-family:var(--head);font-weight:700;font-size:1.05rem}
+details.rec .rm{color:var(--muted);font-size:.88rem;margin-top:2px}
+details.rec table{width:100%;border-collapse:collapse;font-size:.9rem}
+details.rec td{padding:7px 16px;border-top:1px solid var(--line)}
+details.rec td:last-child{text-align:right;color:var(--muted);white-space:nowrap}
+.miss{color:var(--tomato);font-weight:700}
+.tag{display:inline-block;font-size:.78rem;padding:2px 8px;border-radius:999px;background:var(--leaf-soft);color:var(--leaf);font-weight:700;margin-right:6px}
+
+.btn{border:0;border-radius:12px;padding:12px 16px;font-weight:700;background:var(--leaf);color:#fff}
+:root[data-theme="dark"] .btn{color:#0E1A13}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn, :root:not([data-theme="light"]) .day[aria-pressed="true"]{color:#0E1A13}}
+.btn.ghost{background:transparent;color:var(--leaf);border:1px solid var(--line)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+
+/* Bottom nav */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px);z-index:20}
+nav.tabs button{flex:1;max-width:190px;border:0;background:none;padding:12px 0 14px;font-weight:700;color:var(--muted);font-size:.92rem;border-top:3px solid transparent}
+nav.tabs button[aria-current="page"]{color:var(--leaf);border-top-color:var(--leaf)}
+.badge{background:var(--tomato);color:#fff;border-radius:999px;font-size:.72rem;padding:1px 7px;margin-left:4px}
+
+/* Sheet */
+.scrim{position:fixed;inset:0;background:rgba(10,20,14,.45);z-index:30;display:none}
+.scrim.open{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:82vh;overflow:auto;background:var(--surface);border-radius:20px 20px 0 0;z-index:31;padding:20px 18px calc(24px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .22s ease}
+.sheet.open{transform:none}
+@media (prefers-reduced-motion: reduce){.sheet{transition:none}}
+.sheet .inner{max-width:560px;margin:0 auto}
+.choice{width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:12px 14px;margin-top:8px}
+.choice[aria-pressed="true"]{border:2px solid var(--leaf);background:var(--leaf-soft)}
+.choice small{display:block;color:var(--muted)}
+.stepper{display:flex;align-items:center;gap:14px;margin:18px 0 6px}
+.stepper button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:1.3rem;font-weight:700}
+.stepper b{font-family:var(--head);font-size:1.6rem;min-width:2ch;text-align:center}
+.dchips{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.dchip{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 0;font-weight:700;font-size:.85rem}
+.dchip[aria-pressed="true"]{background:var(--leaf);border-color:var(--leaf);color:#fff}
+.dchip:disabled{cursor:default}
+:root[data-theme="dark"] .dchip[aria-pressed="true"]{color:#0E1A13}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .dchip[aria-pressed="true"]{color:#0E1A13}}
+.toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:.9rem;z-index:40;display:none;max-width:90vw}
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<nav class="tabs" aria-label="Sections">
+  <button data-tab="semaine" aria-current="page">Semaine</button>
+  <button data-tab="courses">Courses <span class="badge" id="badge" hidden></span></button>
+  <button data-tab="recettes">Recettes</button>
+</nav>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="inner" id="sheetInner"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="file" accept=".xlsx,.xls" hidden>
+
+<script>
+const DEFAULT_RECIPES = [{"recette": "spaghetti aux boulettes lentilles-seitan", "type": "Repas", "portions": 1, "aliment": "Pâtes", "quantite": 140, "unite": "g", "etat": "cru"}, {"recette": "spaghetti aux boulettes lentilles-seitan", "type": "Repas", "portions": 1, "aliment": "Seitan", "quantite": 50, "unite": "g", "etat": "cuit"}, {"recette": "spaghetti aux boulettes lentilles-seitan", "type": "Repas", "portions": 1, "aliment": "Lentille", "quantite": 30, "unite": "g", "etat": "cru"}, {"recette": "spaghetti aux boulettes lentilles-seitan", "type": "Repas", "portions": 1, "aliment": "Oignon", "quantite": 0.5, "unite": "pièce", "etat": "standard"}, {"recette": "spaghetti aux boulettes lentilles-seitan", "type": "Repas", "portions": 1, "aliment": "Ail", "quantite": 0.5, "unite": "gousse", "etat": "cru"}, {"recette": "spaghetti aux boulettes lentilles-seitan", "type": "Repas", "portions": 1, "aliment": "Sel", "quantite": 0.5, "unite": "càc", "etat": "standard"}, {"recette": "spaghetti aux boulettes lentilles-seitan", "type": "Repas", "portions": 1, "aliment": "Poivre", "quantite": 0.5, "unite": "càc", "etat": "standard"}, {"recette": "spaghetti aux boulettes lentilles-seitan", "type": "Repas", "portions": 1, "aliment": "Paprika", "quantite": 0.5, "unite": "càc", "etat": "standard"}, {"recette": "spaghetti aux boulettes lentilles-seitan", "type": "Repas", "portions": 1, "aliment": "Oignons nouveaux", "quantite": 2, "unite": "tiges", "etat": "standard"}, {"recette": "spaghetti aux boulettes lentilles-seitan", "type": "Repas", "portions": 1, "aliment": "Sauce de soja", "quantite": 1, "unite": "càc", "etat": "standard"}, {"recette": "spaghetti aux boulettes lentilles-seitan", "type": "Repas", "portions": 1, "aliment": "Purée de tomates", "quantite": 200, "unite": "g", "etat": "standard"}, {"recette": "Riz cantonnais pst œuf", "type": "Repas", "portions": 1, "aliment": "Riz", "quantite": 230, "unite": "g", "etat": "cuit"}, {"recette": "Riz cantonnais pst œuf", "type": "Repas", "portions": 1, "aliment": "Pst", "quantite": 50, "unite": "g", "etat": "cru"}, {"recette": "Riz cantonnais pst œuf", "type": "Repas", "portions": 1, "aliment": "Ail", "quantite": 0.5, "unite": "gousse", "etat": "standard"}, {"recette": "Riz cantonnais pst œuf", "type": "Repas", "portions": 1, "aliment": "Sauce d'huître", "quantite": 0.5, "unite": "càc", "etat": "standard"}, {"recette": "Riz cantonnais pst œuf", "type": "Repas", "portions": 1, "aliment": "Oignons nouveaux", "quantite": 2, "unite": "tiges", "etat": "standard"}, {"recette": "Riz cantonnais pst œuf", "type": "Repas", "portions": 1, "aliment": "Sauce de soja", "quantite": 1, "unite": "càc", "etat": "standard"}, {"recette": "Riz cantonnais pst œuf", "type": "Repas", "portions": 1, "aliment": "Carotte", "quantite": 100, "unite": "g", "etat": "cru"}, {"recette": "Riz cantonnais pst œuf", "type": "Repas", "portions": 1, "aliment": "Pak choi", "quantite": 1, "unite": "pièce", "etat": "cru"}, {"recette": "Riz cantonnais pst œuf", "type": "Repas", "portions": 1, "aliment": "Œuf", "quantite": 1, "unite": "pièce", "etat": "standard"}, {"recette": "Riz cantonnais pst œuf", "type": "Repas", "portions": 1, "aliment": "Poivre", "quantite": 0.5, "unite": "càc", "etat": "standard"}, {"recette": "Cannelloni ricotta-épinards", "type": "Repas", "portions": 2, "aliment": "Cannelloni", "quantite": 12, "unite": "pièce", "etat": "standard"}, {"recette": "Cannelloni ricotta-épinards", "type": "Repas", "portions": 2, "aliment": "Purée de tomates", "quantite": 500, "unite": "g", "etat": "standard"}, {"recette": "Cannelloni ricotta-épinards", "type": "Repas", "portions": 2, "aliment": "Cheddar", "quantite": 50, "unite": "g", "etat": "standard"}, {"recette": "Cannelloni ricotta-épinards", "type": "Repas", "portions": 2, "aliment": "Beurre", "quantite": 12, "unite": "g", "etat": "standard"}, {"recette": "Cannelloni ricotta-épinards", "type": "Repas", "portions": 2, "aliment": "Farine", "quantite": 12, "unite": "g", "etat": "standard"}, {"recette": "Cannelloni ricotta-épinards", "type": "Repas", "portions": 2, "aliment": "Lait", "quantite": 150, "unite": "ml", "etat": "standard"}, {"recette": "Cannelloni ricotta-épinards", "type": "Repas", "portions": 2, "aliment": "Sel", "quantite": 0.5, "unite": "càc", "etat": "standard"}, {"recette": "Cannelloni ricotta-épinards", "type": "Repas", "portions": 2, "aliment": "Poivre", "quantite": 0.5, "unite": "càc", "etat": "standard"}, {"recette": "Cannelloni ricotta-épinards", "type": "Repas", "portions": 2, "aliment": "Muscade", "quantite": 1, "unite": "pincée", "etat": "standard"}, {"recette": "Cannelloni ricotta-épinards", "type": "Repas", "portions": 2, "aliment": "Ricotta", "quantite": 250, "unite": "g", "etat": "standard"}, {"recette": "Cannelloni ricotta-épinards", "type": "Repas", "portions": 2, "aliment": "Épinard", "quantite": 400, "unite": "g", "etat": "standard"}, {"recette": "Cannelloni ricotta-épinards", "type": "Repas", "portions": 2, "aliment": "Ail", "quantite": 1, "unite": "gousse", "etat": "standard"}, {"recette": "Tarte fêta-épinard et salade de lentilles", "type": "Repas", "portions": 2, "aliment": "Pâte brisée", "quantite": 1, "unite": "rouleau", "etat": "standard"}, {"recette": "Tarte fêta-épinard et salade de lentilles", "type": "Repas", "portions": 2, "aliment": "Épinard", "quantite": 400, "unite": "g", "etat": "standard"}, {"recette": "Tarte fêta-épinard et salade de lentilles", "type": "Repas", "portions": 2, "aliment": "Feta", "quantite": 180, "unite": "g", "etat": "standard"}, {"recette": "Tarte fêta-épinard et salade de lentilles", "type": "Repas", "portions": 2, "aliment": "Champignon", "quantite": 200, "unite": "g", "etat": "standard"}, {"recette": "Tarte fêta-épinard et salade de lentilles", "type": "Repas", "portions": 2, "aliment": "Œuf", "quantite": 3, "unite": "pièce", "etat": "standard"}, {"recette": "Tarte fêta-épinard et salade de lentilles", "type": "Repas", "portions": 2, "aliment": "Crème fraîche", "quantite": 150, "unite": "g", "etat": "standard"}, {"recette": "Tarte fêta-épinard et salade de lentilles", "type": "Repas", "portions": 2, "aliment": "Gruyère râpé", "quantite": 30, "unite": "g", "etat": "standard"}, {"recette": "Tarte fêta-épinard et salade de lentilles", "type": "Repas", "portions": 2, "aliment": "Sel", "quantite": 0.5, "unite": "càc", "etat": "standard"}, {"recette": "Tarte fêta-épinard et salade de lentilles", "type": "Repas", "portions": 2, "aliment": "Poivre", "quantite": 0.5, "unite": "càc", "etat": "standard"}, {"recette": "Tarte fêta-épinard et salade de lentilles", "type": "Repas", "portions": 2, "aliment": "Muscade", "quantite": 1, "unite": "pincée", "etat": "standard"}, {"recette": "Tarte fêta-épinard et salade de lentilles", "type": "Repas", "portions": 2, "aliment": "Lentilles", "quantite": 80, "unite": "g", "etat": "cru"}, {"recette": "Tarte fêta-épinard et salade de lentilles", "type": "Repas", "portions": 2, "aliment": "Oignons", "quantite": 1, "unite": "pièce", "etat": "standard"}, {"recette": "Tarte fêta-épinard et salade de lentilles", "type": "Repas", "portions": 2, "aliment": "Vinaigrette", "quantite": 6, "unite": "càs", "etat": "standard"}, {"recette": "Skyr + Fromage", "type": "Petit Déjeuner", "portions": 1, "aliment": "Skyr", "quantite": 150, "unite": "g", "etat": "standard"}, {"recette": "Skyr + Fromage", "type": "Petit Déjeuner", "portions": 1, "aliment": "Céréales", "quantite": 50, "unite": "g", "etat": "standard"}, {"recette": "Skyr + Fromage", "type": "Petit Déjeuner", "portions": 1, "aliment": "Pain", "quantite": 80, "unite": "g", "etat": "standard"}, {"recette": "Skyr + Fromage", "type": "Petit Déjeuner", "portions": 1, "aliment": "Fromage", "quantite": 30, "unite": "g", "etat": "standard"}, {"recette": "Skyr + Œufs", "type": "Petit Déjeuner", "portions": 1, "aliment": "Skyr", "quantite": 150, "unite": "g", "etat": "standard"}, {"recette": "Skyr + Œufs", "type": "Petit Déjeuner", "portions": 1, "aliment": "Céréales", "quantite": 50, "unite": "g", "etat": "standard"}, {"recette": "Skyr + Œufs", "type": "Petit Déjeuner", "portions": 1, "aliment": "Œuf", "quantite": 2, "unite": "pièce", "etat": "standard"}, {"recette": "Skyr + Œufs", "type": "Petit Déjeuner", "portions": 1, "aliment": "Fromage", "quantite": 10, "unite": "g", "etat": "standard"}, {"recette": "Skyr + Beurre de cacahuète", "type": "Petit Déjeuner", "portions": 1, "aliment": "Skyr", "quantite": 150, "unite": "g", "etat": "standard"}, {"recette": "Skyr + Beurre de cacahuète", "type": "Petit Déjeuner", "portions": 1, "aliment": "Céréales", "quantite": 50, "unite": "g", "etat": "standard"}, {"recette": "Skyr + Beurre de cacahuète", "type": "Petit Déjeuner", "portions": 1, "aliment": "Pain", "quantite": 40, "unite": "g", "etat": "standard"}, {"recette": "Skyr + Beurre de cacahuète", "type": "Petit Déjeuner", "portions": 1, "aliment": "Beurre de cacahuète", "quantite": 40, "unite": "g", "etat": "standard"}, {"recette": "Skyr", "type": "Goûter", "portions": 1, "aliment": "Skyr", "quantite": 150, "unite": "g", "etat": "standard"}, {"recette": "Skyr", "type": "Goûter", "portions": 1, "aliment": "Céréales", "quantite": 50, "unite": "g", "etat": "standard"}, {"recette": "Semoule Halloumi", "type": "Repas", "portions": 1, "aliment": "Semoule", "quantite": 100, "unite": "g", "etat": "cru"}, {"recette": "Semoule Halloumi", "type": "Repas", "portions": 1, "aliment": "Halloumi", "quantite": 100, "unite": "g", "etat": "standard"}, {"recette": "Semoule Halloumi", "type": "Repas", "portions": 1, "aliment": "Oignons", "quantite": 1, "unite": "pièce", "etat": "standard"}, {"recette": "Semoule Halloumi", "type": "Repas", "portions": 1, "aliment": "Tomates", "quantite": 2, "unite": "pièce", "etat": "standard"}, {"recette": "Semoule Halloumi", "type": "Repas", "portions": 1, "aliment": "Brocoli", "quantite": 100, "unite": "g", "etat": "standard"}, {"recette": "Pâtes pesto stracciatella", "type": "Repas", "portions": 1, "aliment": "Pâtes", "quantite": 150, "unite": "g", "etat": "standard"}, {"recette": "Pâtes pesto stracciatella", "type": "Repas", "portions": 1, "aliment": "Basilic frais", "quantite": 20, "unite": "g", "etat": "standard"}, {"recette": "Pâtes pesto stracciatella", "type": "Repas", "portions": 1, "aliment": "Noix de cajou", "quantite": 20, "unite": "g", "etat": "standard"}, {"recette": "Pâtes pesto stracciatella", "type": "Repas", "portions": 1, "aliment": "Parmesan", "quantite": 20, "unite": "g", "etat": "standard"}, {"recette": "Pâtes pesto stracciatella", "type": "Repas", "portions": 1, "aliment": "Ail", "quantite": 0.5, "unite": "gousse", "etat": "standard"}, {"recette": "Pâtes pesto stracciatella", "type": "Repas", "portions": 1, "aliment": "Huile d'olive", "quantite": 30, "unite": "ml", "etat": "standard"}, {"recette": "Pâtes pesto stracciatella", "type": "Repas", "portions": 1, "aliment": "Stracciatella", "quantite": 100, "unite": "g", "etat": "standard"}, {"recette": "Pâtes pesto stracciatella", "type": "Repas", "portions": 1, "aliment": "Tomates cerises", "quantite": 30, "unite": "g", "etat": "standard"}, {"recette": "Yahourt Skyr 100g", "type": "Complément", "portions": 1, "aliment": "Yahourt Skyr 100g", "quantite": 1, "unite": "pot", "etat": "standard"}, {"recette": "Pain", "type": "Complément", "portions": 1, "aliment": "Pain", "quantite": 1, "unite": "tranche", "etat": "standard"}, {"recette": "Fromage", "type": "Complément", "portions": 1, "aliment": "Fromage", "quantite": 30, "unite": "g", "etat": "standard"}, {"recette": "Aubergines gratinées mozzarella", "type": "Repas", "portions": 2, "aliment": "Aubergines", "quantite": 2, "unite": "pièces", "etat": "standard"}, {"recette": "Aubergines gratinées mozzarella", "type": "Repas", "portions": 2, "aliment": "Purée de tomates", "quantite": 250, "unite": "g", "etat": "standard"}, {"recette": "Aubergines gratinées mozzarella", "type": "Repas", "portions": 2, "aliment": "Mozzarella", "quantite": 125, "unite": "g", "etat": "standard"}, {"recette": "Aubergines gratinées mozzarella", "type": "Repas", "portions": 2, "aliment": "Parmesan", "quantite": 30, "unite": "g", "etat": "standard"}, {"recette": "Aubergines gratinées mozzarella", "type": "Repas", "portions": 2, "aliment": "Ail", "quantite": 1, "unite": "gousse", "etat": "standard"}, {"recette": "Aubergines gratinées mozzarella", "type": "Repas", "portions": 2, "aliment": "Basilic frais", "quantite": 20, "unite": "g", "etat": "standard"}, {"recette": "Aubergines gratinées mozzarella", "type": "Repas", "portions": 2, "aliment": "Sel", "quantite": 1, "unite": "càc", "etat": "standard"}, {"recette": "Aubergines gratinées mozzarella", "type": "Repas", "portions": 2, "aliment": "Poivre", "quantite": 1, "unite": "càc", "etat": "standard"}, {"recette": "Aubergines gratinées mozzarella", "type": "Repas", "portions": 2, "aliment": "Lentilles", "quantite": 60, "unite": "g", "etat": "standard"}, {"recette": "Galettes pomme de terre poireaux", "type": "Repas", "portions": 1, "aliment": "Poireaux", "quantite": 1, "unite": "pièce", "etat": "standard"}, {"recette": "Galettes pomme de terre poireaux", "type": "Repas", "portions": 1, "aliment": "Pomme de terre", "quantite": 100, "unite": "g", "etat": "standard"}, {"recette": "Galettes pomme de terre poireaux", "type": "Repas", "portions": 1, "aliment": "Œuf", "quantite": 1, "unite": "pièce", "etat": "standard"}, {"recette": "Galettes pomme de terre poireaux", "type": "Repas", "portions": 1, "aliment": "Farine", "quantite": 30, "unite": "g", "etat": "standard"}, {"recette": "Galettes pomme de terre poireaux", "type": "Repas", "portions": 1, "aliment": "Feta", "quantite": 50, "unite": "g", "etat": "standard"}, {"recette": "Galettes pomme de terre poireaux", "type": "Repas", "portions": 1, "aliment": "Ail", "quantite": 1, "unite": "gousse", "etat": "standard"}, {"recette": "Galettes pomme de terre poireaux", "type": "Repas", "portions": 1, "aliment": "Oignons nouveaux", "quantite": 2, "unite": "tiges", "etat": "standard"}, {"recette": "Galettes pomme de terre poireaux", "type": "Repas", "portions": 1, "aliment": "Sel", "quantite": 0.5, "unite": "càc", "etat": "standard"}, {"recette": "Purée de pomme de terre boulettes", "type": "Repas", "portions": 1, "aliment": "Flocon de pdt", "quantite": 60, "unite": "g", "etat": "standard"}, {"recette": "Purée de pomme de terre boulettes", "type": "Repas", "portions": 1, "aliment": "Eau", "quantite": 175, "unite": "ml", "etat": "standard"}, {"recette": "Purée de pomme de terre boulettes", "type": "Repas", "portions": 1, "aliment": "Lait", "quantite": 200, "unite": "ml", "etat": "standard"}, {"recette": "Purée de pomme de terre boulettes", "type": "Repas", "portions": 1, "aliment": "Brocoli", "quantite": 0.5, "unite": "pièce", "etat": "standard"}, {"recette": "Purée de pomme de terre boulettes", "type": "Repas", "portions": 1, "aliment": "Huile d'olive", "quantite": 2, "unite": "càs", "etat": "standard"}, {"recette": "Purée de pomme de terre boulettes", "type": "Repas", "portions": 1, "aliment": "Sel", "quantite": 1, "unite": "càc", "etat": "standard"}, {"recette": "Purée de pomme de terre boulettes", "type": "Repas", "portions": 1, "aliment": "Cheddar", "quantite": 30, "unite": "g", "etat": "standard"}, {"recette": "Purée de pomme de terre boulettes", "type": "Repas", "portions": 1, "aliment": "Boulettes végétales", "quantite": 100, "unite": "g", "etat": "standard"}, {"recette": "Risotto halloumi et légumes grillés", "type": "Repas", "portions": 2, "aliment": "Riz Arborio", "quantite": 160, "unite": "g", "etat": "cru"}, {"recette": "Risotto halloumi et légumes grillés", "type": "Repas", "portions": 2, "aliment": "Halloumi", "quantite": 200, "unite": "g", "etat": "standard"}, {"recette": "Risotto halloumi et légumes grillés", "type": "Repas", "portions": 2, "aliment": "Courgette", "quantite": 1, "unite": "pièce", "etat": "standard"}, {"recette": "Risotto halloumi et légumes grillés", "type": "Repas", "portions": 2, "aliment": "Poivron", "quantite": 1, "unite": "pièce", "etat": "standard"}, {"recette": "Risotto halloumi et légumes grillés", "type": "Repas", "portions": 2, "aliment": "Oignons", "quantite": 1, "unite": "pièce", "etat": "standard"}, {"recette": "Risotto halloumi et légumes grillés", "type": "Repas", "portions": 2, "aliment": "Parmesan", "quantite": 30, "unite": "g", "etat": "standard"}, {"recette": "Risotto halloumi et légumes grillés", "type": "Repas", "portions": 2, "aliment": "Huile d'olive", "quantite": 1, "unite": "càs", "etat": "standard"}, {"recette": "Risotto halloumi et légumes grillés", "type": "Repas", "portions": 2, "aliment": "Citron", "quantite": 0.5, "unite": "pièce", "etat": "standard"}, {"recette": "Risotto halloumi et légumes grillés", "type": "Repas", "portions": 2, "aliment": "Bouillon de légumes", "quantite": 700, "unite": "ml", "etat": "standard"}, {"recette": "Risotto halloumi et légumes grillés", "type": "Repas", "portions": 2, "aliment": "Beurre", "quantite": 10, "unite": "g", "etat": "standard"}, {"recette": "Risotto brocoli cheddar", "type": "Repas", "portions": 2, "aliment": "Riz Arborio", "quantite": 160, "unite": "g", "etat": "cru"}, {"recette": "Risotto brocoli cheddar", "type": "Repas", "portions": 2, "aliment": "Brocoli", "quantite": 0.5, "unite": "pièce", "etat": "standard"}, {"recette": "Risotto brocoli cheddar", "type": "Repas", "portions": 2, "aliment": "Cheddar", "quantite": 80, "unite": "g", "etat": "standard"}, {"recette": "Risotto brocoli cheddar", "type": "Repas", "portions": 2, "aliment": "Oignons", "quantite": 1, "unite": "pièce", "etat": "standard"}, {"recette": "Risotto brocoli cheddar", "type": "Repas", "portions": 2, "aliment": "Beurre", "quantite": 10, "unite": "g", "etat": "standard"}, {"recette": "Risotto brocoli cheddar", "type": "Repas", "portions": 2, "aliment": "Huile d'olive", "quantite": 1, "unite": "càs", "etat": "standard"}, {"recette": "Risotto brocoli cheddar", "type": "Repas", "portions": 2, "aliment": "Bouillon de légumes", "quantite": 700, "unite": "ml", "etat": "standard"}, {"recette": "Risotto brocoli cheddar", "type": "Repas", "portions": 2, "aliment": "Paprika", "quantite": 1, "unite": "càc", "etat": "standard"}, {"recette": "Risotto brocoli cheddar", "type": "Repas", "portions": 2, "aliment": "Moutarde", "quantite": 1, "unite": "càc", "etat": "standard"}, {"recette": "Tourtelettes à la fourme d'ambert et salade", "type": "Repas", "portions": 1, "aliment": "Pâte feuilletée", "quantite": 1, "unite": "rouleau", "etat": "standard"}, {"recette": "Tourtelettes à la fourme d'ambert et salade", "type": "Repas", "portions": 1, "aliment": "Champignons de Paris", "quantite": 150, "unite": "g", "etat": "standard"}, {"recette": "Tourtelettes à la fourme d'ambert et salade", "type": "Repas", "portions": 1, "aliment": "Épinard", "quantite": 200, "unite": "g", "etat": "standard"}, {"recette": "Tourtelettes à la fourme d'ambert et salade", "type": "Repas", "portions": 1, "aliment": "Oignons", "quantite": 0.5, "unite": "pièce", "etat": "standard"}, {"recette": "Tourtelettes à la fourme d'ambert et salade", "type": "Repas", "portions": 1, "aliment": "Ail", "quantite": 1, "unite": "gousse", "etat": "standard"}, {"recette": "Tourtelettes à la fourme d'ambert et salade", "type": "Repas", "portions": 1, "aliment": "Fourme d'Ambert", "quantite": 60, "unite": "g", "etat": "standard"}, {"recette": "Tourtelettes à la fourme d'ambert et salade", "type": "Repas", "portions": 1, "aliment": "Œuf", "quantite": 1, "unite": "pièce", "etat": "standard"}, {"recette": "Tourtelettes à la fourme d'ambert et salade", "type": "Repas", "portions": 1, "aliment": "Huile d'olive", "quantite": 1, "unite": "càs", "etat": "standard"}, {"recette": "Tourtelettes à la fourme d'ambert et salade", "type": "Repas", "portions": 1, "aliment": "Sel", "quantite": 1, "unite": "càc", "etat": "standard"}, {"recette": "Tourtelettes à la fourme d'ambert et salade", "type": "Repas", "portions": 1, "aliment": "Poivre", "quantite": 1, "unite": "càc", "etat": "standard"}, {"recette": "Tourtelettes à la fourme d'ambert et salade", "type": "Repas", "portions": 1, "aliment": "Salade", "quantite": 0.25, "unite": "pièce", "etat": "standard"}, {"recette": "Riz à la mexicaine", "type": "Repas", "portions": 1, "aliment": "Riz", "quantite": 250, "unite": "g", "etat": "cuit"}, {"recette": "Riz à la mexicaine", "type": "Repas", "portions": 1, "aliment": "Pst", "quantite": 30, "unite": "g", "etat": "standard"}, {"recette": "Riz à la mexicaine", "type": "Repas", "portions": 1, "aliment": "Sauce de soja", "quantite": 2, "unite": "càs", "etat": "standard"}, {"recette": "Riz à la mexicaine", "type": "Repas", "portions": 1, "aliment": "Sel", "quantite": 1, "unite": "càc", "etat": "standard"}, {"recette": "Riz à la mexicaine", "type": "Repas", "portions": 1, "aliment": "Poivre", "quantite": 1, "unite": "càc", "etat": "standard"}, {"recette": "Riz à la mexicaine", "type": "Repas", "portions": 1, "aliment": "Ail", "quantite": 1, "unite": "gousse", "etat": "standard"}, {"recette": "Riz à la mexicaine", "type": "Repas", "portions": 1, "aliment": "Piment", "quantite": 1, "unite": "càc", "etat": "standard"}, {"recette": "Riz à la mexicaine", "type": "Repas", "portions": 1, "aliment": "Haricot rouge", "quantite": 60, "unite": "g", "etat": "cuit"}, {"recette": "Riz à la mexicaine", "type": "Repas", "portions": 1, "aliment": "Cheddar", "quantite": 30, "unite": "g", "etat": "standard"}, {"recette": "Riz à la mexicaine", "type": "Repas", "portions": 1, "aliment": "Poivron", "quantite": 0.5, "unite": "pièce", "etat": "standard"}, {"recette": "Riz à la mexicaine", "type": "Repas", "portions": 1, "aliment": "Coriandre", "quantite": 0.5, "unite": "bouquet", "etat": "standard"}, {"recette": "Pâtes crémeuses seitan champignon lentille", "type": "Repas", "portions": 1, "aliment": "Pâtes", "quantite": 150, "unite": "g", "etat": "standard"}, {"recette": "Pâtes crémeuses seitan champignon lentille", "type": "Repas", "portions": 1, "aliment": "Seitan", "quantite": 100, "unite": "g", "etat": "standard"}, {"recette": "Pâtes crémeuses seitan champignon lentille", "type": "Repas", "portions": 1, "aliment": "Champignons de Paris", "quantite": 100, "unite": "g", "etat": "standard"}, {"recette": "Pâtes crémeuses seitan champignon lentille", "type": "Repas", "portions": 1, "aliment": "Lentilles", "quantite": 30, "unite": "g", "etat": "cru"}, {"recette": "Pâtes crémeuses seitan champignon lentille", "type": "Repas", "portions": 1, "aliment": "Crème fraîche", "quantite": 100, "unite": "g", "etat": "standard"}, {"recette": "Pâtes crémeuses seitan champignon lentille", "type": "Repas", "portions": 1, "aliment": "Parmesan", "quantite": 30, "unite": "g", "etat": "standard"}];
+
+const norm = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/œ/g,"oe").replace(/[’]/g,"'").toLowerCase().trim().replace(/\s+/g," ");
+// Valeurs nutritionnelles moyennes pour 100 g (p = protéines g, k = kcal), poids par unité en g
+const RAW_ALIMENTS = {
+  "Pâtes":{p:12.5,k:360,cat:"Féculents"},
+  "Riz":{p:2.7,k:130,cat:"Féculents"},
+  "Riz Arborio":{p:7,k:350,cat:"Féculents"},
+  "Semoule":{p:12,k:360,cat:"Féculents"},
+  "Lentille":{p:24,k:350,cat:"Féculents"},
+  "Cannelloni":{p:12.5,k:360,cat:"Féculents",u:{"pièce":10}},
+  "Céréales":{p:8,k:380,cat:"Épicerie"},
+  "Flocon de pdt":{p:8,k:350,cat:"Épicerie"},
+  "Farine":{p:10,k:350,cat:"Épicerie"},
+  "Pain":{p:9,k:260,cat:"Boulangerie",u:{"tranche":35}},
+  "Seitan":{p:25,k:140,cat:"Protéines"},
+  "Pst":{p:50,k:340,cat:"Protéines"},
+  "Boulettes végétales":{p:15,k:220,cat:"Protéines"},
+  "Œuf":{p:12.6,k:143,cat:"Protéines",u:{"pièce":55}},
+  "Haricot rouge":{p:8,k:110,cat:"Épicerie"},
+  "Skyr":{p:10,k:60,cat:"Crèmerie"},
+  "Yahourt Skyr 100g":{p:10,k:60,cat:"Crèmerie",u:{"pot":100}},
+  "Fromage":{p:25,k:380,cat:"Crèmerie"},
+  "Comté":{p:27,k:410,cat:"Crèmerie"},
+  "Cheddar":{p:25,k:400,cat:"Crèmerie"},
+  "Feta":{p:14,k:265,cat:"Crèmerie"},
+  "Halloumi":{p:22,k:320,cat:"Crèmerie"},
+  "Mozzarella":{p:18,k:250,cat:"Crèmerie"},
+  "Parmesan":{p:33,k:400,cat:"Crèmerie"},
+  "Gruyère râpé":{p:29,k:410,cat:"Crèmerie"},
+  "Fourme d'Ambert":{p:21,k:350,cat:"Crèmerie"},
+  "Ricotta":{p:9,k:150,cat:"Crèmerie"},
+  "Stracciatella":{p:7,k:260,cat:"Crèmerie"},
+  "Crème fraîche":{p:2.4,k:300,cat:"Crèmerie"},
+  "Beurre":{p:0.7,k:740,cat:"Crèmerie"},
+  "Lait":{p:3.3,k:46,cat:"Crèmerie"},
+  "Pâte brisée":{p:6,k:420,cat:"Crèmerie",u:{"rouleau":230}},
+  "Pâte feuilletée":{p:6,k:400,cat:"Crèmerie",u:{"rouleau":230}},
+  "Oignon":{p:1.2,k:40,cat:"Fruits et légumes",u:{"pièce":120}},
+  "Oignons nouveaux":{p:1.8,k:32,cat:"Fruits et légumes",u:{"tige":15}},
+  "Ail":{p:6.4,k:150,cat:"Fruits et légumes",u:{"gousse":5,"pièce":5}},
+  "Carotte":{p:0.8,k:40,cat:"Fruits et légumes",u:{"pièce":120}},
+  "Pak choi":{p:1.5,k:13,cat:"Fruits et légumes",u:{"pièce":100}},
+  "Épinard":{p:2.9,k:23,cat:"Fruits et légumes"},
+  "Champignon":{p:3,k:22,cat:"Fruits et légumes"},
+  "Champignons de Paris":{p:3,k:22,cat:"Fruits et légumes"},
+  "Tomates":{p:0.9,k:18,cat:"Fruits et légumes",u:{"pièce":120}},
+  "Tomates cerises":{p:0.9,k:18,cat:"Fruits et légumes",u:{"pièce":15}},
+  "Brocoli":{p:2.8,k:34,cat:"Fruits et légumes",u:{"pièce":400}},
+  "Basilic frais":{p:3,k:23,cat:"Fruits et légumes"},
+  "Coriandre":{p:2,k:23,cat:"Fruits et légumes",u:{"bouquet":30}},
+  "Aubergines":{p:1,k:25,cat:"Fruits et légumes",u:{"pièce":300}},
+  "Poireaux":{p:1.5,k:30,cat:"Fruits et légumes",u:{"pièce":150}},
+  "Pomme de terre":{p:2,k:80,cat:"Fruits et légumes",u:{"pièce":150}},
+  "Courgette":{p:1.2,k:17,cat:"Fruits et légumes",u:{"pièce":250}},
+  "Poivron":{p:1,k:30,cat:"Fruits et légumes",u:{"pièce":150}},
+  "Citron":{p:1,k:30,cat:"Fruits et légumes",u:{"pièce":100}},
+  "Salade":{p:1.3,k:15,cat:"Fruits et légumes",u:{"pièce":300}},
+  "Pomme":{p:0.3,k:52,cat:"Fruits et légumes",u:{"pièce":150}},
+  "Noix de cajou":{p:18,k:580,cat:"Épicerie"},
+  "Beurre de cacahuète":{p:25,k:600,cat:"Épicerie"},
+  "Purée de tomates":{p:1.5,k:32,cat:"Épicerie"},
+  "Sauce de soja":{p:8,k:60,cat:"Épicerie",u:{"càc":6,"càs":18}},
+  "Sauce d'huître":{p:1.5,k:50,cat:"Épicerie",u:{"càc":6}},
+  "Huile d'olive":{p:0,k:900,cat:"Épicerie",u:{"càs":14,"càc":5}},
+  "Vinaigrette":{p:0,k:450,cat:"Épicerie",u:{"càs":15}},
+  "Bouillon de légumes":{p:0.2,k:5,cat:"Épicerie"},
+  "Eau":{p:0,k:0,cat:"Assaisonnements"},
+  "Sel":{p:0,k:0,cat:"Assaisonnements"},
+  "Poivre":{p:0,k:0,cat:"Assaisonnements"},
+  "Paprika":{p:0,k:0,cat:"Assaisonnements"},
+  "Muscade":{p:0,k:0,cat:"Assaisonnements"},
+  "Piment":{p:0,k:0,cat:"Assaisonnements"},
+  "Moutarde":{p:0,k:0,cat:"Assaisonnements"}
+};
+const nkey = s => norm(s).split(" ").map(w=>w.length>3&&w.endsWith("s")?w.slice(0,-1):w).join(" ");
+const DEFAULT_ALIMENTS = Object.fromEntries(Object.entries(RAW_ALIMENTS).map(([n,v])=>[nkey(n),v]));
+const CAT_ORDER = ["Fruits et légumes","Protéines","Crèmerie","Féculents","Épicerie","Boulangerie","Assaisonnements","Autres"];
+const SLOTS = [
+  {id:"pdj",label:"Petit-déjeuner",type:"petit-dejeuner"},
+  {id:"dej",label:"Déjeuner",type:"repas"},
+  {id:"gou",label:"Goûter",type:"gouter"},
+  {id:"din",label:"Dîner",type:"repas"}
+];
+const DAY_NAMES = ["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"];
+const DAY_LONG = ["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"];
+
+const normUnit = u => {
+  const n = norm(u).replace(/\./g,"").replace(/\s/g,"");
+  if(!n) return "";
+  if(["piece","pieces","pc","pcs","unite","u"].includes(n)) return "pièce";
+  if(["cac","cc","cafe","acafe","cuillereacafe"].includes(n)) return "càc";
+  if(["cas","cs","asoupe","cuillereasoupe"].includes(n)) return "càs";
+  if(n.startsWith("gousse")) return "gousse";
+  if(n.startsWith("tige")) return "tige";
+  if(n.startsWith("pincee")) return "pincée";
+  return n;
+};
+const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const fmt = (n,d=1) => (Math.round(n*10**d)/10**d).toLocaleString("fr-FR");
+
+let state = {plan:{}, checked:{}, recipes:null, aliments:null};
+let tab = "semaine";
+let day = (new Date().getDay()+6)%7;
+
+function recipesRows(){ return state.recipes || DEFAULT_RECIPES; }
+function entryParts(e){ const R=recipes(); return {main:e&&e.r?R.get(e.r):null, extras:((e&&e.x)||[]).map(n=>R.get(n)).filter(Boolean)}; }
+function hasEntry(e){ if(!e) return false; const {main,extras}=entryParts(e); return !!main||extras.length>0; }
+function aliments(){ return Object.assign({}, DEFAULT_ALIMENTS, state.aliments || {}); }
+function recipes(){
+  const map = new Map();
+  for(const r of recipesRows()){
+    const name = String(r.recette||"").trim(); if(!name) continue;
+    if(!map.has(name)) map.set(name,{name,type:r.type||"",types:String(r.type||"").split(/[,;\/]/).map(norm).map(t=>t.replace(/-/g," ")),portions:Number(r.portions)||1,ings:[]});
+    map.get(name).ings.push({aliment:String(r.aliment||"").trim(),q:Number(String(r.quantite??"").replace(",","."))||0,u:normUnit(r.unite),etat:r.etat||""});
+  }
+  return map;
+}
+function grams(al, ing){
+  const u = ing.u, q = ing.q;
+  if(u==="g") return q; if(u==="kg") return q*1000;
+  if(u==="ml") return q; if(u==="cl") return q*10; if(u==="l") return q*1000;
+  if(al && al.u && al.u[u]) return q*al.u[u];
+  if(u==="càc") return q*5; if(u==="càs") return q*15; if(u==="pincée") return q*0.5;
+  return null;
+}
+function nutrition(rec){
+  const A = aliments(); let p=0,k=0; const missing=[];
+  for(const ing of rec.ings){
+    const al = A[nkey(ing.aliment)];
+    const g = grams(al, ing);
+    if(!al || g==null){ missing.push(ing.aliment); continue; }
+    p += g*al.p/100; k += g*al.k/100;
+  }
+  return {p:p/rec.portions, k:k/rec.portions, missing};
+}
+function slotMatches(rec, slot){
+  return rec.types.some(t => t.replace(/ /g,"-")===slot.type || t===slot.type.replace(/-/g," ") || (slot.type==="repas" && ["dejeuner","diner","plat"].includes(t)));
+}
+
+/* ---------- Rendering ---------- */
+const app = document.getElementById("app");
+function render(){
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-current", b.dataset.tab===tab ? "page" : "false"));
+  if(tab==="semaine") renderWeek(); else if(tab==="courses") renderList(); else renderRecipes();
+  const items = shoppingItems(); const left = items.filter(i=>!state.checked[i.key]).length;
+  const badge = document.getElementById("badge"); badge.hidden = !left; badge.textContent = left;
+}
+function weekDates(){
+  const now = new Date(); const monday = new Date(now); monday.setDate(now.getDate() - (now.getDay()+6)%7);
+  return DAY_NAMES.map((_,i)=>{const d=new Date(monday); d.setDate(monday.getDate()+i); return d;});
+}
+function renderWeek(){
+  const R = recipes(), dates = weekDates();
+  let tp=0,tk=0;
+  const slotsHtml = SLOTS.map(s=>{
+    const e = state.plan[day+"-"+s.id];
+    if(hasEntry(e)){
+      const {main,extras}=entryParts(e); let p=0,k=0;
+      [main,...extras].filter(Boolean).forEach(r=>{const n=nutrition(r); p+=n.p; k+=n.k;}); tp+=p; tk+=k;
+      return `<button class="slot filled" data-slot="${s.id}"><span class="lbl">${s.label}</span><span class="name">${esc(main?main.name:extras.map(x=>x.name).join(", "))}</span>${main&&extras.length?`<span class="extras">${extras.map(x=>"+ "+esc(x.name)).join(", ")}</span>`:""}<span class="meta">${fmt(p,0)} g de protéines, ${fmt(k,0)} kcal par personne</span><span class="pers">${e.n} pers.</span></button>`;
+    }
+    const rec = null;
+    if(!rec) return `<button class="slot" data-slot="${s.id}"><span class="lbl">${s.label}</span><span class="name empty">Choisir une recette</span></button>`;
+    const n = nutrition(rec); tp+=n.p; tk+=n.k;
+    return `<button class="slot filled" data-slot="${s.id}"><span class="lbl">${s.label}</span><span class="name">${esc(rec.name)}</span><span class="meta">${fmt(n.p,0)} g de protéines, ${fmt(n.k,0)} kcal par personne</span><span class="pers">${e.n} pers.</span></button>`;
+  }).join("");
+  app.innerHTML = `
+    <h1>Ma semaine</h1>
+    <p class="sub">Du ${dates[0].toLocaleDateString("fr-FR",{day:"numeric",month:"long"})} au ${dates[6].toLocaleDateString("fr-FR",{day:"numeric",month:"long"})}</p>
+    <div class="days" role="group" aria-label="Jour">
+      ${DAY_NAMES.map((d,i)=>`<button class="day" data-day="${i}" aria-pressed="${i===day}" aria-label="${DAY_LONG[i]}"><span class="dn">${d}</span><span class="dd">${dates[i].getDate()}</span><span class="dots">${SLOTS.map(s=>`<i class="${hasEntry(state.plan[i+"-"+s.id])?"on":""}"></i>`).join("")}</span></button>`).join("")}
+    </div>
+    <h2 style="margin-bottom:12px">${DAY_LONG[day]}</h2>
+    <div class="totals"><div class="tot"><b>${fmt(tp,0)} g</b><span>protéines par personne</span></div><div class="tot"><b>${fmt(tk,0)}</b><span>kcal par personne</span></div></div>
+    ${slotsHtml}`;
+}
+function shoppingItems(){
+  const R = recipes(), A = aliments(), acc = new Map();
+  for(const [key,e] of Object.entries(state.plan)){
+    const {main,extras}=entryParts(e);
+    for(const rec of [main,...extras].filter(Boolean)){
+    const f = e.n/rec.portions;
+    for(const ing of rec.ings){
+      const k = nkey(ing.aliment); if(!k||k==="eau") continue;
+      if(!acc.has(k)) acc.set(k,{key:k,name:ing.aliment,cat:(A[k]&&A[k].cat)||"Autres",units:{}});
+      const it = acc.get(k); const u = ing.u||"";
+      it.units[u] = (it.units[u]||0) + ing.q*f;
+    }
+    }
+  }
+  return [...acc.values()];
+}
+function qtyText(it){
+  return Object.entries(it.units).map(([u,q])=>{
+    if(!u) return q ? fmt(q) : "selon goût";
+    if(u==="g" && q>=1000) return fmt(q/1000,2)+" kg";
+    if(u==="ml" && q>=1000) return fmt(q/1000,2)+" l";
+    if(u==="g"||u==="ml") return fmt(q,0)+" "+u;
+    const pl = q>1 && ["pièce","gousse","tige","pincée","pot","tranche","bouquet"].includes(u) ? u+"s" : (q>1 && u==="rouleau" ? "rouleaux" : u);
+    return fmt(q)+" "+pl;
+  }).join(" + ");
+}
+function renderList(){
+  const items = shoppingItems();
+  if(!items.length){ app.innerHTML = `<h1>Courses</h1><p class="sub">Ta liste se remplit toute seule dès que tu choisis des recettes dans l’onglet Semaine.</p><div class="row"><button class="btn" data-go="semaine">Planifier la semaine</button></div>`; return; }
+  const groups = {}; items.forEach(i=>(groups[i.cat]=groups[i.cat]||[]).push(i));
+  const meals = Object.values(state.plan).filter(hasEntry).length;
+  app.innerHTML = `<h1>Courses</h1><p class="sub">${items.length} articles pour ${meals} repas prévus</p>
+    ${CAT_ORDER.filter(c=>groups[c]).map(c=>`<div class="cat">${c}</div>`+groups[c].sort((a,b)=>a.name.localeCompare(b.name,"fr")).map(i=>{
+      const id="c_"+i.key.replace(/[^a-z0-9]/g,"_"); const done=!!state.checked[i.key];
+      return `<div class="item ${done?"done":""}"><input type="checkbox" id="${id}" data-check="${esc(i.key)}" ${done?"checked":""}><label for="${id}"><span>${esc(i.name)}</span><span class="q">${esc(qtyText(i))}</span></label></div>`;}).join("")).join("")}
+    <div class="row"><button class="btn ghost" data-act="uncheck">Tout décocher</button></div>`;
+}
+function renderRecipes(){
+  const R = [...recipes().values()], A = aliments();
+  app.innerHTML = `<h1>Recettes</h1><p class="sub">${R.length} recettes ${state.recipes ? "importées depuis ton fichier" : "de ton fichier Excel"}</p>
+    <div class="row"><button class="btn" data-act="import">Importer un fichier Excel</button>${state.recipes||state.aliments?`<button class="btn ghost" data-act="reset">Revenir aux recettes d’exemple</button>`:""}</div>
+    ${R.map(r=>{const n=nutrition(r); return `<details class="rec"><summary><div class="rt">${esc(r.name)}</div><div class="rm"><span class="tag">${esc(r.type||"Sans type")}</span>${r.portions} portion${r.portions>1?"s":""}, ${fmt(n.p,0)} g de protéines et ${fmt(n.k,0)} kcal par portion</div>${n.missing.length?`<div class="rm miss">Valeurs manquantes : ${esc(n.missing.join(", "))}</div>`:""}</summary>
+      <table>${r.ings.map(i=>{const al=A[nkey(i.aliment)]; const g=grams(al,i); return `<tr><td>${esc(i.aliment)} <span style="color:var(--muted)">${esc(i.q?fmt(i.q):"")} ${esc(i.u)}</span></td><td>${al&&g!=null?(al.p?fmt(g*al.p/100)+" g prot.":"négligeable"):'<span class="miss">?</span>'}</td></tr>`;}).join("")}</table></details>`;}).join("")}
+    <p class="sub" style="margin-top:18px">Les protéines et calories utilisent des valeurs moyennes standard. Ajoute un onglet Aliments à ton fichier (Aliment, Protéines/100 g, Calories/100 g, Poids par unité, Catégorie) pour utiliser les tiennes.</p>`;
+}
+
+/* ---------- Slot sheet ---------- */
+const sheet = document.getElementById("sheet"), scrim = document.getElementById("scrim"), sheetInner = document.getElementById("sheetInner");
+let draft = null, lastFocus = null;
+function openSlot(slotId){
+  const slot = SLOTS.find(s=>s.id===slotId); const key = day+"-"+slotId; const cur = state.plan[key];
+  draft = {key, slot, r: cur?cur.r:null, n: cur?cur.n:1, x: cur&&cur.x?[...cur.x]:[], days:[day]};
+  lastFocus = document.activeElement; drawSheet();
+  sheet.classList.add("open"); scrim.classList.add("open");
+  setTimeout(()=>sheetInner.querySelector("button")?.focus(),50);
+}
+function drawSheet(){
+  const all = [...recipes().values()];
+  const list = all.filter(r=>slotMatches(r,draft.slot));
+  const xl = all.filter(r=>r.types.includes("complement"));
+  const any = list.length || xl.length;
+  sheetInner.innerHTML = `<h2 id="sheetTitle">${DAY_LONG[day]}, ${draft.slot.label.toLowerCase()}</h2>
+    ${list.length ? list.map(r=>{const n=nutrition(r); return `<button class="choice" data-pick="${esc(r.name)}" aria-pressed="${draft.r===r.name}">${esc(r.name)}<small>${fmt(n.p,0)} g de protéines, ${fmt(n.k,0)} kcal par personne</small></button>`;}).join("")
+      : `<div class="note">Aucune recette de type « ${draft.slot.label} » pour l’instant. Ajoute-en dans ton Excel avec ce type dans la colonne Type, puis importe le fichier.</div>`}
+    <div class="cat" style="margin-top:20px">Compléments</div>
+    ${xl.length ? `<div class="xchips" role="group" aria-label="Compléments">${xl.map(r=>{const n=nutrition(r); return `<button class="xchip" data-xtog="${esc(r.name)}" aria-pressed="${draft.x.includes(r.name)}">${esc(r.name)} <small>${fmt(n.p,0)} g prot.</small></button>`;}).join("")}</div>` : `<p class="sub">Ajoute des recettes de type « Complément » dans ton Excel (skyr, fromage, fruit…) pour les retrouver ici.</p>`}
+    ${any ? `<div class="stepper"><button data-step="-1" aria-label="Une personne de moins">−</button><b>${draft.n}</b><button data-step="1" aria-label="Une personne de plus">+</button><span class="sub" style="margin:0">personne${draft.n>1?"s":""}</span></div>
+      <div class="cat" style="margin-top:20px">Le même repas ces jours-là</div>
+      <div class="dchips" role="group" aria-label="Jours">${DAY_NAMES.map((d,i)=>`<button class="dchip" data-dtog="${i}" aria-pressed="${draft.days.includes(i)}" aria-label="${DAY_LONG[i]}" ${i===day?"disabled":""}>${d}</button>`).join("")}</div>
+      <div class="row" style="margin-top:10px"><button class="btn ghost" data-preset="5">Du lundi au vendredi</button><button class="btn ghost" data-preset="7">Toute la semaine</button></div>`:""}
+    <div class="row">${any?`<button class="btn" data-act="save" ${draft.r||draft.x.length?"":"disabled"}>Enregistrer</button>`:""}${state.plan[draft.key]?`<button class="btn ghost" data-act="clear">Retirer ce repas</button>`:""}<button class="btn ghost" data-act="close">Fermer</button></div>`;
+}
+function closeSheet(){ sheet.classList.remove("open"); scrim.classList.remove("open"); draft=null; lastFocus?.focus?.(); }
+
+/* ---------- Events ---------- */
+document.addEventListener("click", e=>{
+  const t = e.target.closest("button,[data-check]"); if(!t) return;
+  if(t.dataset.tab){ tab=t.dataset.tab; render(); window.scrollTo(0,0); return; }
+  if(t.dataset.go){ tab=t.dataset.go; render(); return; }
+  if(t.dataset.day){ day=+t.dataset.day; render(); return; }
+  if(t.dataset.slot){ openSlot(t.dataset.slot); return; }
+  if(t.dataset.pick!==undefined){ draft.r = draft.r===t.dataset.pick ? null : t.dataset.pick; drawSheet(); return; }
+  if(t.dataset.xtog!==undefined){ const n=t.dataset.xtog; draft.x = draft.x.includes(n) ? draft.x.filter(v=>v!==n) : [...draft.x,n]; drawSheet(); sheetInner.querySelector(`[data-xtog="${CSS.escape(n)}"]`)?.focus(); return; }
+  if(t.dataset.step){ draft.n=Math.max(1,Math.min(12,draft.n+ +t.dataset.step)); drawSheet(); return; }
+  if(t.dataset.dtog){ const i=+t.dataset.dtog; draft.days = draft.days.includes(i) ? draft.days.filter(x=>x!==i) : [...draft.days,i]; drawSheet(); sheetInner.querySelector(`[data-dtog="${i}"]`)?.focus(); return; }
+  if(t.dataset.preset){ const n=+t.dataset.preset; draft.days=[...new Set([day,...Array.from({length:n},(_,i)=>i)])]; drawSheet(); return; }
+  const a = t.dataset.act;
+  if(a==="save"){ const nb=draft.days.length; draft.days.forEach(d=>{ state.plan[d+"-"+draft.slot.id]={r:draft.r,n:draft.n,x:[...draft.x]}; }); closeSheet(); save(); render(); if(nb>1) toast(`Ajouté pour ${nb} jours`); }
+  else if(a==="clear"){ delete state.plan[draft.key]; closeSheet(); save(); render(); }
+  else if(a==="close"){ closeSheet(); }
+  else if(a==="uncheck"){ state.checked={}; save(); render(); }
+  else if(a==="import"){ document.getElementById("file").click(); }
+  else if(a==="reset"){ state.recipes=null; state.aliments=null; save(); render(); toast("Recettes d’exemple rétablies"); }
+});
+document.addEventListener("change", e=>{
+  const k = e.target.dataset?.check; if(k===undefined) return;
+  if(e.target.checked) state.checked[k]=true; else delete state.checked[k];
+  save(); render();
+});
+scrim.addEventListener("click", closeSheet);
+document.addEventListener("keydown", e=>{ if(e.key==="Escape" && draft) closeSheet(); });
+
+/* ---------- Excel import ---------- */
+document.getElementById("file").addEventListener("change", async e=>{
+  const f = e.target.files[0]; e.target.value=""; if(!f) return;
+  if(!window.XLSX){ toast("La lecture Excel n’a pas pu se charger. Réessaie plus tard."); return; }
+  try{
+    const wb = XLSX.read(await f.arrayBuffer());
+    let rows=null, als=null;
+    for(const name of wb.SheetNames){
+      const grid = XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:""});
+      const hi = grid.findIndex(r=>r.some(c=>norm(c)==="aliment"));
+      if(hi<0) continue;
+      const H = grid[hi].map(norm); const col = test => H.findIndex(test);
+      const body = grid.slice(hi+1).filter(r=>r.some(c=>String(c).trim()));
+      if(H.includes("recette")){
+        const c={r:col(h=>h==="recette"),t:col(h=>h==="type"),p:col(h=>h.startsWith("portion")),a:col(h=>h==="aliment"),q:col(h=>h.startsWith("quantite")),u:col(h=>h.startsWith("unite")),e:col(h=>h==="etat")};
+        rows = body.map(r=>({recette:r[c.r],type:c.t>=0?r[c.t]:"",portions:c.p>=0?r[c.p]:1,aliment:r[c.a],quantite:c.q>=0?r[c.q]:"",unite:c.u>=0?r[c.u]:"",etat:c.e>=0?r[c.e]:""})).filter(r=>String(r.recette).trim());
+      } else {
+        const c={a:col(h=>h==="aliment"),p:col(h=>h.includes("prot")),k:col(h=>h.includes("cal")),w:col(h=>h.includes("poids")),u:col(h=>h.startsWith("unite")),cat:col(h=>h.startsWith("categ")||h.startsWith("rayon"))};
+        const num = v => Number(String(v).replace(",","."));
+        als = {};
+        body.forEach(r=>{ const k=nkey(r[c.a]); if(!k) return; const base=DEFAULT_ALIMENTS[k]||{};
+          const o={p:c.p>=0&&String(r[c.p]).trim()!==""?num(r[c.p]):base.p, k:c.k>=0&&String(r[c.k]).trim()!==""?num(r[c.k]):base.k, cat:(c.cat>=0&&String(r[c.cat]).trim())||base.cat||"Autres", u:Object.assign({},base.u||{})};
+          if(c.w>=0 && num(r[c.w])>0) o.u[normUnit(c.u>=0&&r[c.u]?r[c.u]:"pièce")]=num(r[c.w]);
+          if(o.p==null||isNaN(o.p)) return; als[k]=o; });
+      }
+    }
+    if(!rows || !rows.length){ toast("Aucun onglet avec les colonnes Recette et Aliment n’a été trouvé dans ce fichier."); return; }
+    state.recipes = rows; state.aliments = als && Object.keys(als).length ? als : null;
+    save(); render();
+    toast(`${recipes().size} recettes importées${state.aliments?`, ${Object.keys(state.aliments).length} aliments`:""}`);
+  }catch(err){ toast("Ce fichier n’a pas pu être lu. Vérifie qu’il s’agit bien d’un fichier .xlsx."); }
+});
+
+/* ---------- Persistence ---------- */
+let toastT;
+function toast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.style.display="block"; clearTimeout(toastT); toastT=setTimeout(()=>t.style.display="none",3200); }
+function save(){
+  try{ localStorage.setItem("repas-state", JSON.stringify(state)); }
+  catch(e){ toast("Impossible d’enregistrer sur cet appareil (mode navigation privée ?)"); }
+}
+function applyLoaded(s){ if(!s) return; state = {plan:s.plan||{}, checked:s.checked||{}, recipes:s.recipes||null, aliments:s.aliments||null}; }
+try{ applyLoaded(JSON.parse(localStorage.getItem("repas-state"))); }catch(e){}
+render();
+
+if("serviceWorker" in navigator){ window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{})); }
+</script>
+</body>
+</html>
